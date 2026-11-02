@@ -3,6 +3,9 @@
 
 # =======================================================================================================
 
+import board
+import busio
+
 def setup_comm_radio(uart):
     """
     takes uart object from MCU

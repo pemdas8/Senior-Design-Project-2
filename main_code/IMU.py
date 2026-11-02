@@ -33,11 +33,9 @@ def update_imu(imu):
 
     # citation [1]
     acc_X, acc_Y, acc_Z = imu.acceleration # m/s^2
-    # adafruit_icm20x library module says returns in rad/sec and that
+    # adafruit_icm20x library module says gyro returns in rad/sec and that
     # values returned are: Tuple[float, float, float]
     rad_per_sec_X, rad_per_sec_Y, rad_per_sec_Z = imu.gyro # radians/sec
     magnetic_X, magnetic_Y, magnetic_Z = imu.magnetic # uT 
 
     return acc_X, acc_Y, acc_Z, rad_per_sec_X, rad_per_sec_Y, rad_per_sec_Z, magnetic_X, magnetic_Y, magnetic_Z
-
-# TODO: finish function and file, need to figure out the update rate for all 3 and how to set

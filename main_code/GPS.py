@@ -31,7 +31,7 @@ def setup_comm_gps(i2c):
 
     # citation [1]
     # this uses the GPS specific module, initilize the GPS 
-    X = 0x10 # NEED TO VERIFY THIS!!! Defualt address is 0x10
+    X = 0x10 # Defualt address is 0x10 according to links above
     # gps object is the gps driver using the I2C communication lines 
     gps = adafruit_gps.GPS_GtopI2C(i2c, address=X, debug=False) 
     return gps
