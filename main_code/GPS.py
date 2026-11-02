@@ -3,15 +3,19 @@
 
 # GPS has LED that blinks when has satellite fix
 # LED off otherwise
-# GPS updates about ~ 1 Hz rate 
+# GPS updates about ~ 1 Hz rate (datasheet [3]), up to 10 Hz update rate (datahseet [2] pg 3)
 
 # another LED that is green when device powered
 
-# https://learn.adafruit.com/adafruit-mini-gps-pa1010d-module/pinouts + check datasheet
+# LED info: https://learn.adafruit.com/adafruit-mini-gps-pa1010d-module/pinouts + check datasheets
 
 
 # citations:
     # [1] https://learn.adafruit.com/adafruit-mini-gps-pa1010d-module/circuitpython-python-i2c-usage
+
+
+# datasheet: [2] https://cdn-learn.adafruit.com/downloads/pdf/adafruit-mini-gps-pa1010d-module.pdf
+# datasheet: [3] https://cdn-learn.adafruit.com/assets/assets/000/084/295/original/CD_PA1010D_Datasheet_v.03.pdf?1573833002
 
 
 # =======================================================================================================
@@ -41,6 +45,7 @@ def update_gps(gps):
     gps.update()
     # the has_fix is attribute of device, tells you if there is valid satellite connection and data 
     if gps.has_fix:
-        return True, gps.satellites, gps.latitude, gps.longitude, gps.altitude_m # TODO: figure out what units these will have
+        # units: satellites [number], latitude and longitude [degrees], altitude_m [meters]
+        return True, gps.satellites, gps.latitude, gps.longitude, gps.altitude_m # datasheet [2] pg 26-28 ish
     else:
         return False, None, None, None, None 
