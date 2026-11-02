@@ -1,5 +1,10 @@
 
-# this file will use UART for the radio to communcate to the microcontroller 
+# this file will use UART for the microcontroller to communcate to the radio
+# so MCU TX will transmit data to radio
+# radio RX will recieve this data
+# radio TX will transmit back to MCU
+# MCU RX will recieve radio's feedback
+# radio sends data over bluetooth to laptop internally
 
 # =======================================================================================================
 
