@@ -23,7 +23,7 @@ def setup_comm_imu(i2c):
     X = 0x69 # from datasheet [2], pg 8
     # citation [1]
     # imu object is the imu driver using the I2C communication lines 
-    imu = adafruit_icm20x.ICM20948(i2c, address=X)
+    imu = adafruit_icm20x.ICM20948(i2c, address=X) # IMU module (adafruit_icm20x) wakes the device
     return imu
 
 def update_imu(imu):
@@ -39,3 +39,6 @@ def update_imu(imu):
     magnetic_X, magnetic_Y, magnetic_Z = imu.magnetic # uT 
 
     return acc_X, acc_Y, acc_Z, rad_per_sec_X, rad_per_sec_Y, rad_per_sec_Z, magnetic_X, magnetic_Y, magnetic_Z
+
+    # unpacked items are jsut float type 
+    
