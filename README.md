@@ -1,3 +1,5 @@
+# TODO: add license info in separate file/folder 
+
 # Senior Design Project 2
 
 # I added all files we should need to the firmware folder
