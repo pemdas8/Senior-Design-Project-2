@@ -6,7 +6,8 @@
 
 # https://learn.adafruit.com/adafruit-feather-rp2040-adalogger/install-circuitpython
 
-# 1st link is to download and has list all modules it includes, 2nd is instructions how to load onto feather and also has reset/reboot option if needed
+# 1st link is to download and has list all modules it includes
+# 2nd is instructions how to load onto feather and also has reset/reboot option if needed
 
     # features of the CircuitPython:
 
@@ -23,8 +24,7 @@
                 # https://docs.circuitpython.org/en/10.3.1/shared-bindings/usb_cdc/
 
             # The CIRCUITPY Drive
-                # "When CircuitPython finishes installing, or you plug a CircuitPython board into your computer with CircuitPython already installed,
-                # the board shows up on your computer as a USB drive called CIRCUITPY."
+                # "When CircuitPython finishes installing, or you plug a CircuitPython board into your computer with CircuitPython already installed, the board shows up on your computer as a USB drive called CIRCUITPY."
                 # https://learn.adafruit.com/adafruit-feather-rp2040-adalogger/the-circuitpy-drive
 
             # I2C, UART, SPI interface

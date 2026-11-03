@@ -1,4 +1,3 @@
-# TODO: add license info in separate file/folder 
 
 # Senior Design Project 2
 
