@@ -18,6 +18,7 @@
     # other info/citations:
         # [3] https://docs.circuitpython.org/en/latest/shared-bindings/time/
         # [4] https://docs.circuitpython.org/en/latest/docs/library/io.html 
+        # [5] https://www.geeksforgeeks.org/python/python-convert-string-to-bytes/ 
 
 
 # =======================================================================================================
@@ -42,10 +43,13 @@ class MCU:
     Microcontroller class to run modules 
     """
 
-    def __init__(self, baud_rate=9600, timeout_uart=0, imu_sample_rate=0.025, gps_sample_rate=0.05, output_rate=0.5):
+    def __init__(self, baud_rate=9600, timeout_uart=0, imu_sample_rate=0.025, gps_sample_rate=0.05, output_rate=0.5, date=None):
         """
-        initilize
+        initilize MCU class
         """
+
+        self.date = date
+
         # citation [1.1]
         # initilize I2C communication to microcontroller, SELECTS THE PINS
         # i2c object is the communication lines
@@ -66,12 +70,6 @@ class MCU:
         rx_MCU = board.RX
         uart = busio.UART(tx_MCU, rx_MCU, baudrate=self.baud_rate, timeout=self.timeout_uart)
         self.radio = setup_comm_radio(uart)
-
-
-        # IMPORTANT --> radio only takes bytes
-            # IMU --> returns 9 float type objects
-            # GPS -> returns bool, int, float, float, float
-
 
         # define GPS and IMU polling times and how often to transmit all data 
 
@@ -98,11 +96,15 @@ class MCU:
 
         self.imu_data = None # no data yet 
         self.gps_data = None # no data yet 
-        self.output_data = None # no data yet 
+        self.output_data_str = None # no data yet 
+        self.output_data_bytes = None
 
         self.imu_timer = None
         self.gps_timer = None # not started yet
         self.output_timer = None
+
+        self.row_of_data_dict = {"date":None, "time elapsed":None, "GPS has fix":None, "satellites":None, "longitude":None, "latitude":None, "altitude_MSL_m":None,
+                        "acc_x": None, "acc_y": None, "acc_z": None, "gyro_x": None, "gyro_y": None, "gyro_z": None, "magnet_x": None, "magnet_y": None, "magnet_z": None}
 
 
     def run(self):
@@ -113,15 +115,15 @@ class MCU:
 
         self.start_time = time.monotonic() # [sec] starts timer, info [3]
 
-        self.sd_file = open("/sd/data.csv", "w") # will overwritte each time 
+        self.sd_file = open("/sd/data.csv", "w") # will overwritte each time you open the file
+        # header for the csv file in micro SD card
+        self.sd_file.write("date,time elapsed,GPS has fix,satellites,longitude,latitude,altitude_MSL_m,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,magnet_x,magnet_y,magnet_z\n")
 
         self.imu_timer = time.monotonic() # [sec] starts timer
         self.gps_timer = time.monotonic() # [sec] starts timer
         self.output_timer = time.monotonic() # sec, timer for when to output 
 
         while self.radio_command != self.stop_command:
-
-            self.handle_commands()
 
             if time.monotonic() - self.imu_timer >= self.imu_sample_rate:
                 self.imu_data = update_imu(self.imu)
@@ -134,9 +136,13 @@ class MCU:
             # time.monotonic() is running timer, if called like x = time.monotoic(), returns float of time snap shot
 
             if time.monotonic() - self.output_timer >= self.output_rate:
-                self.output_data = self.format_data()
-
+                if self.gps_data is not None:
+                    if self.imu_data is not None:
+                        self.format_data()
+                        self.send_output_data()
                 self.output_timer = time.monotonic() # reset timer
+
+            self.handle_commands() # checks if radio sent STOP signal 
 
 
     def handle_commands(self):
@@ -163,13 +169,56 @@ class MCU:
         (i.e. - radio needs bytes only)
         before data transmission 
         """
-        pass
+
+        # self.row_of_data_dict = {"date":None, "time elapsed":None, "GPS has fix":None, "satellites":None, "longitude":None, "latitude":None, "altitude_MSL_m":None,
+                        # "acc_x": None, "acc_y": None, "acc_z": None, "gyro_x": None, "gyro_y": None, "gyro_z": None, "magnet_x": None, "magnet_y": None, "magnet_z": None}
+
+        # IMPORTANT --> radio only takes bytes
+            # IMU --> returns 9 float type objects
+            # GPS -> returns bool, int, float, float, float
+
+        self.row_of_data_dict["date"] = self.date # None type or string type
+        self.row_of_data_dict["time elapsed"] = time.monotonic() - self.start_time # float type [sec]
+
+        self.row_of_data_dict["GPS has fix"] = self.gps_data[0] # bool type
+        self.row_of_data_dict["satellites"] = self.gps_data[1] # int type
+        self.row_of_data_dict["longitude"] = self.gps_data[2] # float [degrees]
+        self.row_of_data_dict["latitude"] = self.gps_data[3] # float [degrees]
+        self.row_of_data_dict["altitude_MSL_m"] = self.gps_data[4] # float [meters]
+
+        self.row_of_data_dict["acc_x"] = self.imu_data[0] # float [m/s^2]
+        self.row_of_data_dict["acc_y"] = self.imu_data[1] # float
+        self.row_of_data_dict["acc_z"] = self.imu_data[2] # float
+
+        self.row_of_data_dict["gyro_x"] = self.imu_data[3] # float [rad/s]
+        self.row_of_data_dict["gyro_y"] = self.imu_data[4] # float
+        self.row_of_data_dict["gyro_z"] = self.imu_data[5] # float
+
+        self.row_of_data_dict["magnet_x"] = self.imu_data[6] # float [micro Tesla]
+        self.row_of_data_dict["magnet_y"] = self.imu_data[7] # float
+        self.row_of_data_dict["magnet_z"] = self.imu_data[8] # float
+
+        self.output_data_str = (
+                        f"{self.row_of_data_dict['date']},{self.row_of_data_dict['time elapsed']},{self.row_of_data_dict['GPS has fix']},{self.row_of_data_dict['satellites']},"
+                        f"{self.row_of_data_dict['longitude']},{self.row_of_data_dict['latitude']},{self.row_of_data_dict['altitude_MSL_m']},{self.row_of_data_dict['acc_x']},"
+                        f"{self.row_of_data_dict['acc_y']},{self.row_of_data_dict['acc_z']},{self.row_of_data_dict['gyro_x']},{self.row_of_data_dict['gyro_y']},"
+                        f"{self.row_of_data_dict['gyro_z']},{self.row_of_data_dict['magnet_x']},{self.row_of_data_dict['magnet_y']},{self.row_of_data_dict['magnet_z']}\n"
+                        )
+
+        self.sd_file.flush() # force write of all data
+
+        self.output_data_bytes = self.output_data_str.encode("utf-8") # info [5]
+
 
     def send_output_data(self):
         """
         Send data to USB, SD, and radio
         """
-        pass
+
+        send_radio(self.radio, self.output_data_bytes)
+        self.sd_file.write(self.output_data_str)
+        print(self.output_data_str)
+        
 
     def close_sd(self):
         """
@@ -184,12 +233,5 @@ class MCU:
 
 
 
-
-
-
-# TODO: create main loop using time.monotonic()
-# TODO: read incoming radio commands (START, STOP, RESET)
-# TODO: implement safe SD card closing (flush/close file)
-# TODO: format GPS and IMU data into CSV
-# TODO: need all data to format to csv/table and transmit data via: USB-C, microSD, radio
-# TODO: continuously output data via USB-C, microSD, and radio
+# TODO: read / respond to incoming radio commands (START, RESET)
+# TODO: USB-C interface needs to be coded/send_output_data() function output data via USB-C

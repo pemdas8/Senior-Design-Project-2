@@ -55,7 +55,7 @@ def update_gps(gps):
     # the has_fix is attribute of device, tells you if there is valid satellite connection and data 
     if gps.has_fix:
         # units: satellites [number], latitude and longitude [degrees], altitude_m [meters]
-        return True, gps.satellites, gps.latitude, gps.longitude, gps.altitude_m # datasheet [2] pg 26-28 ish
+        return True, gps.satellites,gps.longitude, gps.latitude, gps.altitude_m # datasheet [2] pg 26-28 ish
     else:
         return False, None, None, None, None 
 
