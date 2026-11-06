@@ -1,6 +1,8 @@
 
 # this file will be for GUI
 
+# IMPORTANT ---> only latest transmission is displayed, BUT NEED TO SAVE all logs into CSV fiel !!!
+
 # radio and usb_c data streams will be formated for csv file 
 # BUT ----> it will transmit data to be fit into the csv files, not transmit a file itself, 
 # SO -----> make sure the laptop can recieve data from radio/USB-C and plop it into the right matrix box
