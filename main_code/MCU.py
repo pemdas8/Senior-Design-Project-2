@@ -205,8 +205,6 @@ class MCU:
                         f"{self.row_of_data_dict['gyro_z']},{self.row_of_data_dict['magnet_x']},{self.row_of_data_dict['magnet_y']},{self.row_of_data_dict['magnet_z']}\n"
                         )
 
-        self.sd_file.flush() # force write of all data
-
         self.output_data_bytes = self.output_data_str.encode("utf-8") # info [5]
 
 
@@ -218,6 +216,7 @@ class MCU:
         send_radio(self.radio, self.output_data_bytes)
         self.sd_file.write(self.output_data_str)
         print(self.output_data_str)
+        self.sd_file.flush() # force write of all data
         
 
     def close_sd(self):
