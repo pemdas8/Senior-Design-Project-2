@@ -215,7 +215,7 @@ class MCU:
 
         send_radio(self.radio, self.output_data_bytes)
         self.sd_file.write(self.output_data_str)
-        print(self.output_data_str)
+        print(self.output_data_str, end="")
         self.sd_file.flush() # force write of all data
         
 
