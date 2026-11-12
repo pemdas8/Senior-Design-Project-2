@@ -218,6 +218,7 @@ class MCU:
         print(self.output_data_str, end="")
         self.sd_file.flush() # force write of all data
         
+        
 
     def close_sd(self):
         """
