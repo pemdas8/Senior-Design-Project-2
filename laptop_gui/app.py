@@ -3,6 +3,7 @@
 
 import os
 import queue
+import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -45,7 +46,10 @@ class Session:
         self.record = record
         self.recorder = None
         self.twin = None
+        self.stop_result = None
         self.usb_port = "digital twin" if simulated else usb_port
+        self.usb_is_bluetooth = any(device == usb_port and kind == "bluetooth"
+                                    for device, _, kind in ([] if simulated else list_ports()))
 
         if simulated:
             self.usb = LoopLink("USB", self.queue)
@@ -96,8 +100,30 @@ class Session:
                 if self.recorder is not None:
                     self.recorder.write(row)
 
+    def stop_link(self):
+        """
+        link to send STOP on: radio if open, else the main port if it is bluetooth
+        """
+        if self.radio is not None and self.radio.stats.state == "open":
+            return self.radio
+        if self.usb_is_bluetooth:
+            return self.usb
+        return None
+
     def send_stop(self):
-        self.radio.write(STOP_BYTE)
+        # in a thread so a stuck bluetooth write can't freeze the GUI
+        # result goes in self.stop_result, read by the GUI poll
+        link = self.stop_link()
+        self.stop_result = "sending"
+
+        def work():
+            try:
+                link.write(STOP_BYTE)
+                self.stop_result = "ok"
+            except Exception as err:
+                self.stop_result = explain_error(err)
+
+        threading.Thread(target=work, name="send STOP", daemon=True).start()
 
 
 def readout(parent, width=12):
@@ -148,7 +174,7 @@ class MenuScreen(ttk.Frame):
         ttk.Label(box, text="Radio port").grid(row=2, column=0, sticky="w", pady=3)
         self.radio_box = ttk.Combobox(box, state="readonly", width=48)
         self.radio_box.grid(row=2, column=1, sticky="w")
-        ttk.Label(box, text="optional, HC-06 Bluetooth", font=SMALL_FONT).grid(row=2, column=2, sticky="w", padx=(8, 0))
+        ttk.Label(box, text="optional, HC-05 Bluetooth", font=SMALL_FONT).grid(row=2, column=2, sticky="w", padx=(8, 0))
 
         self.record = tk.BooleanVar(value=True)
         ttk.Checkbutton(box, text=f"Save USB stream to CSV  ({short_path(LOG_DIR)})",
@@ -366,7 +392,7 @@ class DisplayScreen(ttk.Frame):
             box.config(text="---", fg=TEXT)
         self.gps_status.config(text="WAITING", fg=DIM)
         self.note.config(text="")
-        self.stop_btn.config(state="normal" if session.radio is not None else "disabled")
+        self.stop_btn.config(state="normal" if session.stop_link() is not None else "disabled")
 
         if session.twin is not None:
             self.f_no_fix.set(False)
@@ -404,6 +430,7 @@ class DisplayScreen(ttk.Frame):
                 return
 
         self._show_status()
+        self._check_stop()
         self.polls += 1
         if session.twin is not None and self.polls % 5 == 0:
             self._show_twin()
@@ -468,18 +495,32 @@ class DisplayScreen(ttk.Frame):
         return {"receiving": GREEN, "waiting": DIM, "stale": AMBER, "lost": RED}.get(state, TEXT)
 
     def _send_stop(self):
+        link = self.session.stop_link()
+        if link is None:
+            self.note.config(text="No open bluetooth port to send STOP on.", fg=RED)
+            return
+        port = getattr(link, "port", "radio")
         ok = messagebox.askyesno(
             "Send STOP",
-            "Send the STOP command over the radio?\n\n"
+            f"Send the STOP command on {port}?\n\n"
             "The device will close its SD card file and stop sending data.",
             parent=self)
         if not ok:
             return
-        try:
-            self.session.send_stop()
-            self.note.config(text="STOP sent over radio. The device should close data.csv and go quiet.", fg=TEXT)
-        except Exception as err:
-            self.note.config(text=f"Could not send STOP: {err}", fg=RED)
+        self.session.send_stop()
+        self.stop_btn.config(state="disabled")
+        self.note.config(text=f"Sending STOP on {port}...", fg=TEXT)
+
+    def _check_stop(self):
+        session = self.session
+        if session.stop_result in (None, "sending"):
+            return
+        if session.stop_result == "ok":
+            self.note.config(text="STOP sent. The device should close data.csv and stop sending (NO DATA is expected).", fg=TEXT)
+        else:
+            self.note.config(text=f"Could not send STOP: {session.stop_result}", fg=RED)
+            self.stop_btn.config(state="normal")
+        session.stop_result = None
 
 
 class App(tk.Tk):

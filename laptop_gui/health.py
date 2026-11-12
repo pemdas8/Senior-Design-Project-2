@@ -56,9 +56,11 @@ class RowMatcher:
     matches USB and radio rows by their "time elapsed" value
     """
 
-    WINDOW_S = 5.0   # unmatched after this long = missing
+    WINDOW_S = 5.0    # unmatched after this long = missing
+    RESTART_S = 10.0  # time jumps back more than this = restart
 
     def __init__(self):
+        self.restarts = 0
         self.usb_pending = {}
         self.radio_pending = {}
         self.matched = 0
@@ -69,6 +71,12 @@ class RowMatcher:
 
     def add(self, link_name, row):
         key = row["_raw"].split(",")[1]
+        # time went backwards = feather restarted, old rows can't match anymore
+        if row["time elapsed"] < self.newest_t - self.RESTART_S:
+            self.usb_pending.clear()
+            self.radio_pending.clear()
+            self.newest_t = 0.0
+            self.restarts += 1
         self.newest_t = max(self.newest_t, row["time elapsed"])
 
         if link_name == "USB":

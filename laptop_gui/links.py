@@ -39,6 +39,9 @@ def explain_error(err):
         return "port is busy - close Mu, Thonny, or any serial monitor using it"
     if "ClearCommError" in text or "device does not recognize" in text.lower():
         return "device disconnected"
+    if "Write timeout" in text:
+        return ("write timed out - use the HC-05 Outgoing COM port, and check the HC-05 is connected "
+                "(LED double blinks every ~2 s, not fast blinking)")
     return text
 
 
@@ -59,6 +62,10 @@ class Link:
 
     def stop(self):
         self._stop.set()
+        try:
+            self._cancel()
+        except Exception:
+            pass
         if self._thread is not None:
             self._thread.join(timeout=1.0)
         try:
@@ -90,7 +97,7 @@ class Link:
 
 class SerialLink(Link):
     """
-    feather USB or HC-06 bluetooth COM port
+    feather USB or HC-05 bluetooth COM port
     """
 
     def __init__(self, name, out_queue, port, baud=9600):
@@ -102,7 +109,14 @@ class SerialLink(Link):
         self._lines = []
 
     def _open(self):
-        self._serial = serial.Serial(self.port, self.baud, timeout=0.2)
+        # no write_timeout = write() can block forever on a bluetooth port
+        self._serial = serial.Serial(self.port, self.baud, timeout=0.2, write_timeout=1.0)
+
+    def _cancel(self):
+        # unblock any read / write still waiting (windows only)
+        if self._serial is not None and hasattr(self._serial, "cancel_write"):
+            self._serial.cancel_read()
+            self._serial.cancel_write()
 
     def _close(self):
         if self._serial is not None:
@@ -135,6 +149,9 @@ class LoopLink(Link):
         self.connected = True
 
     def _open(self):
+        pass
+
+    def _cancel(self):
         pass
 
     def _close(self):

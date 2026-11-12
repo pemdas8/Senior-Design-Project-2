@@ -9,7 +9,7 @@ from health import RowMatcher
 from links import LoopLink
 from recorder import CsvRecorder
 from schema import HEADER
-from twin.run_twin import OUT_DIR, Twin
+from twin.run_twin import Twin
 
 
 class Run:
@@ -18,7 +18,9 @@ class Run:
         self.queue = queue.Queue()
         self.usb = LoopLink("USB", self.queue)
         self.radio = LoopLink("Radio", self.queue)
-        self.twin = Twin(self.usb, self.radio, fix_after_s=0.3, output_rate=output_rate)
+        # own folder so a GUI running at the same time can't touch it
+        self.twin = Twin(self.usb, self.radio, fix_after_s=0.3, output_rate=output_rate,
+                         out_dir=str(tmp_path / "twin"))
         self.twin.faults.update(faults)
         self.matcher = RowMatcher()
         self.recorder = CsvRecorder(str(tmp_path))
@@ -81,7 +83,7 @@ def test_all_layers_pass_and_stop_closes_sd(tmp_path):
     assert run.matcher.matched == twin.rows_built
 
     # check sd csv
-    with open(f"{OUT_DIR}/sd/data.csv", newline="") as f:
+    with open(tmp_path / "twin" / "sd" / "data.csv", newline="") as f:
         rows = list(csv.reader(f))
     assert ",".join(rows[0]) == HEADER
     assert len(rows) == twin.rows_built + 1

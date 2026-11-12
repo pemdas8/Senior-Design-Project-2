@@ -11,7 +11,8 @@ runs on the laptop, do NOT copy this folder to the feather
 
     py laptop_gui\app.py
 
-- Device: pick the feather USB port. radio port is optional, pair the HC-06 in windows bluetooth settings first
+- Device: pick the feather USB port. radio port is optional, pair the HC-05 in windows bluetooth settings first (PIN 1234) and pick its Outgoing COM port
+- HC-05 LED: fast blink = not connected, double blink = connected, slow blink = AT mode (no data, power up with EN/KEY low)
 - Digital twin: no hardware, runs main_code on the laptop with fake sensors / SD / USB / radio
 - logs save to laptop_gui\logs
 - if a port says busy, close Mu / Thonny / serial monitor

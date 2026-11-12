@@ -68,7 +68,7 @@ class _SdFile:
 
 class Twin:
 
-    def __init__(self, usb_link, radio_link, fix_after_s=8.0, output_rate=None):
+    def __init__(self, usb_link, radio_link, fix_after_s=8.0, output_rate=None, out_dir=OUT_DIR):
         """
         output_rate None = run code.py, a number = run MCU(output_rate) directly (faster tests)
         """
@@ -76,6 +76,7 @@ class Twin:
         self.radio_link = radio_link
         radio_link.on_write = self._on_gui_write
         self.output_rate = output_rate
+        self.out_dir = out_dir
 
         self.world = None
         self.fix_after_s = fix_after_s
@@ -125,7 +126,7 @@ class Twin:
         fake_hw.install()
         fake_hw.current = self
         self.world = World(self.fix_after_s)
-        os.makedirs(os.path.join(OUT_DIR, "sd"), exist_ok=True)
+        os.makedirs(os.path.join(self.out_dir, "sd"), exist_ok=True)
 
         # append not insert, main_code/code.py would hide python's "code" module
         if MAIN_CODE not in sys.path:
@@ -192,7 +193,7 @@ class Twin:
         mount = self.sd_mount_path or "/sd"
         if not path.startswith(mount + "/"):
             raise OSError(2, f"twin only has the SD card, cannot open {path}")
-        local = os.path.join(OUT_DIR, "sd", path[len(mount) + 1:])
+        local = os.path.join(self.out_dir, "sd", path[len(mount) + 1:])
         self.sd_file = _SdFile(self, local, mode)
         return self.sd_file
 
