@@ -93,6 +93,7 @@ class MCU:
 
         self.radio_command = None # no initial radio command 
         self.stop_command = b'\x02' # binary 10 = 2 = stop command = 00000010 raw byte
+        self.start_command = b'\x01' # binary 01 = 1 = start command
 
         self.imu_data = None # no data yet 
         self.gps_data = None # no data yet 
@@ -113,36 +114,43 @@ class MCU:
         start with opening microSD card file
         """
 
-        self.start_time = time.monotonic() # [sec] starts timer, info [3]
+        while True:
 
-        self.sd_file = open("/sd/data.csv", "w") # will overwritte each time you open the file
-        # header for the csv file in micro SD card
-        self.sd_file.write("date,time elapsed,GPS has fix,satellites,longitude,latitude,altitude_MSL_m,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,magnet_x,magnet_y,magnet_z\n")
+            self.handle_commands() # checks if radio sent START signal
 
-        self.imu_timer = time.monotonic() # [sec] starts timer
-        self.gps_timer = time.monotonic() # [sec] starts timer
-        self.output_timer = time.monotonic() # sec, timer for when to output 
+            if self.radio_command == self.start_command: # if radio sent START, enter main loop
 
-        while self.radio_command != self.stop_command:
+                self.imu_timer = time.monotonic() # [sec] starts timer
+                self.gps_timer = time.monotonic() # [sec] starts timer
+                self.output_timer = time.monotonic() # sec, timer for when to output 
 
-            if time.monotonic() - self.imu_timer >= self.imu_sample_rate:
-                self.imu_data = update_imu(self.imu)
-                self.imu_timer = time.monotonic() # resets timer
+                self.start_time = time.monotonic() # [sec] starts timer, info [3]
 
-            if time.monotonic() - self.gps_timer >= self.gps_sample_rate:
-                self.gps_data = update_gps(self.gps)
-                self.gps_timer = time.monotonic() # reset timer
+                self.sd_file = open("/sd/data.csv", "w") # will overwritte each time you open the file
+                # header for the csv file in micro SD card
+                self.sd_file.write("date,time elapsed,GPS has fix,satellites,longitude,latitude,altitude_MSL_m,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,magnet_x,magnet_y,magnet_z\n")
 
-            # time.monotonic() is running timer, if called like x = time.monotoic(), returns float of time snap shot
 
-            if time.monotonic() - self.output_timer >= self.output_rate:
-                if self.gps_data is not None:
-                    if self.imu_data is not None:
-                        self.format_data()
-                        self.send_output_data()
-                self.output_timer = time.monotonic() # reset timer
+                while self.radio_command != self.stop_command: # exit if radio sends STOP
 
-            self.handle_commands() # checks if radio sent STOP signal 
+                    if time.monotonic() - self.imu_timer >= self.imu_sample_rate:
+                        self.imu_data = update_imu(self.imu)
+                        self.imu_timer = time.monotonic() # resets timer
+
+                    if time.monotonic() - self.gps_timer >= self.gps_sample_rate:
+                        self.gps_data = update_gps(self.gps)
+                        self.gps_timer = time.monotonic() # reset timer
+
+                    # time.monotonic() is running timer, if called like x = time.monotoic(), returns float of time snap shot
+
+                    if time.monotonic() - self.output_timer >= self.output_rate:
+                        if self.gps_data is not None:
+                            if self.imu_data is not None:
+                                self.format_data()
+                                self.send_output_data()
+                        self.output_timer = time.monotonic() # reset timer
+
+                    self.handle_commands() # checks if radio sent STOP signal 
 
 
     def handle_commands(self):
@@ -225,13 +233,13 @@ class MCU:
         Flush and close SD file safely
         """
 
-        self.sd_file.flush()
-        time.sleep(0.15) # 0.15 s delay
-        self.sd_file.close() 
-        time.sleep(0.15) # 0.15 s delay
+        if self.sd_file is not None:
+            self.sd_file.flush()
+            time.sleep(0.15) # 0.15 s delay
+            self.sd_file.close() 
+            time.sleep(0.15) # 0.15 s delay
 
 
 
 
-# TODO: read / respond to incoming radio commands (START, RESET)
-# TODO: USB-C interface needs to be coded/send_output_data() function output data via USB-C
+# TODO: read / respond to incoming radio commands (RESET)
