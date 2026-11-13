@@ -77,14 +77,15 @@ class MCU:
         self.gps_sample_rate = gps_sample_rate # 0.05 [sec], 20 Hz sampling rate
         self.output_rate = output_rate # 0.5 [sec], output all data every 0.5 seconds, 2 Hz output rate 
 
-        # initialize the micro SD card:
-        self.sd_spi = busio.SPI(board.SD_CLK, board.SD_MOSI, board.SD_MISO) # citation [1.4]
-        # might have to chnaeg CLK --> SCK
-        self.cs = board.SD_CS # chip select pin 
+    # commented out because the feather AUTO initializes the SD card and AUTO mounts
+        # # initialize the micro SD card:
+        # self.sd_spi = busio.SPI(board.SD_CLK, board.SD_MOSI, board.SD_MISO) # citation [1.4]
+        # # might have to chnaeg CLK --> SCK
+        # self.cs = board.SD_CS # chip select pin 
 
-        self.sd_card = sdcardio.SDCard(self.sd_spi, self.cs) # citation [1.5]
-        self.vfs = storage.VfsFat(self.sd_card) # FAT filesystem interface to access micro SD card files (SD card formatted FAT32)
-        storage.mount(self.vfs, "/sd") # directory of filesystem --> /sd
+        # self.sd_card = sdcardio.SDCard(self.sd_spi, self.cs) # citation [1.5]
+        # self.vfs = storage.VfsFat(self.sd_card) # FAT filesystem interface to access micro SD card files (SD card formatted FAT32)
+        # storage.mount(self.vfs, "/sd") # directory of filesystem --> /sd
 
         self.sd_file = None # file not open yet
         self.start_time = None # not started yet 
@@ -107,6 +108,13 @@ class MCU:
         self.row_of_data_dict = {"date":None, "time elapsed":None, "GPS has fix":None, "satellites":None, "longitude":None, "latitude":None, "altitude_MSL_m":None,
                         "acc_x": None, "acc_y": None, "acc_z": None, "gyro_x": None, "gyro_y": None, "gyro_z": None, "magnet_x": None, "magnet_y": None, "magnet_z": None}
 
+        self.header = ("date,time elapsed (seconds),GPS has fix (boolean),satellites (count),"
+                        "longitude (degrees),latitude (degrees),altitude (meters: MSL),"
+                        "acc_x (m/s^2),acc_y (m/s^2),acc_z (m/s^2),"
+                        "gyro_x (rad/s),gyro_y (rad/s),gyro_z (rad/s),"
+                        "magnet_x (uT),magnet_y (uT),magnet_z (uT)\n"
+                        )
+
 
     def run(self):
         """
@@ -128,8 +136,14 @@ class MCU:
 
                 self.sd_file = open("/sd/data.csv", "w") # will overwritte each time you open the file
                 # header for the csv file in micro SD card
-                self.sd_file.write("date,time elapsed,GPS has fix,satellites,longitude,latitude,altitude_MSL_m,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,magnet_x,magnet_y,magnet_z\n")
-
+                # self.sd_file.write("date,time elapsed,GPS has fix,satellites,longitude,latitude,altitude_MSL_m,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z,magnet_x,magnet_y,magnet_z\n")
+                # formatted now to have units
+                # CSV files: the ',' is whta seperate the cols   
+                
+                # one time write header to all 3 channels
+                self.sd_file.write(self.header)
+                print(self.header)
+                send_radio(self.radio, self.header.encode("utf-8")) 
 
                 while self.radio_command != self.stop_command: # exit if radio sends STOP
 
@@ -157,7 +171,7 @@ class MCU:
         """
         MCU reads radio commands START, STOP, RESET and responds
         
-        ---> for now only implement stop command 
+        ---> for now only implement STOP and START command 
         """
 
         self.radio_command = read_radio(self.radio)
@@ -166,6 +180,7 @@ class MCU:
         # recognized by MCU even if broken across several transmissions 
 
         # stop = binary 10 = 2
+        # start = binary 01 = 1
         if self.radio_command == self.stop_command:
             time.sleep(0.15) # 0.15 s delay
             self.close_sd() # call function to flush/close SD card files
@@ -240,8 +255,6 @@ class MCU:
             time.sleep(0.15) # 0.15 s delay
             self.sd_file = None
             time.sleep(0.1) # 0.1 s delay
-
-
 
 
 # TODO: read / respond to incoming radio commands (RESET)

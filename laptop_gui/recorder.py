@@ -1,6 +1,18 @@
 
 # saves USB rows to a csv in laptop_gui/logs
 
+
+# use this as the header for the log files
+
+# print("date,time elapsed (seconds),GPS has fix (boolean),satellites (count),"
+#                     "longitude (degrees),latitude (degrees),altitude (meters: MSL),"
+#                     "acc_x (m/s^2),acc_y (m/s^2),acc_z (m/s^2),"
+#                     "gyro_x (rad/s),gyro_y (rad/s),gyro_z (rad/s),"
+#                     "magnet_x (uT),magnet_y (uT),magnet_z (uT)"
+#                     )
+
+
+
 import os
 import time
 
