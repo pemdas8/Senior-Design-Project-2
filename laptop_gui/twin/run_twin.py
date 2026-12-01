@@ -12,7 +12,7 @@ import threading
 import time
 import traceback
 
-from schema import HEADER, parse_line
+from schema import parse_line
 from twin import fake_hw
 from twin.fake_sensors import World
 
@@ -235,7 +235,7 @@ class Twin:
     def tap(self, link, line):
         # every line the MCU sends on SD / USB / radio
         if link == "SD" and self.sd_header_ok is None:
-            self.sd_header_ok = line.strip() == HEADER
+            self.sd_header_ok = parse_line(line)[1] == "header"
             return
         row, reason = parse_line(line)
         if row is None:

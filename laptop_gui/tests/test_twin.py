@@ -27,6 +27,7 @@ class Run:
         self.usb.start()
         self.radio.start()
         self.twin.start()
+        self.radio.write(b"\x01")   # MCU waits for START
 
     def wait(self, seconds):
         end = time.monotonic() + seconds
@@ -71,7 +72,8 @@ def test_all_layers_pass_and_stop_closes_sd(tmp_path):
     run.close()
     twin = run.twin
 
-    assert twin.state == "stopped", twin.error
+    # after STOP the MCU goes back to waiting for START, it doesn't exit
+    assert twin.state != "crashed", twin.error
     assert twin.rows_built >= 15
     assert twin.sd_file_state() == "closed cleanly"
     assert set(run.verdicts().values()) == {"PASS"}, run.details()
@@ -85,7 +87,7 @@ def test_all_layers_pass_and_stop_closes_sd(tmp_path):
     # check sd csv
     with open(tmp_path / "twin" / "sd" / "data.csv", newline="") as f:
         rows = list(csv.reader(f))
-    assert ",".join(rows[0]) == HEADER
+    assert rows[0][0] == "date" and len(rows[0]) == 16   # MCU header with units
     assert len(rows) == twin.rows_built + 1
 
 

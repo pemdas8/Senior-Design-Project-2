@@ -19,6 +19,7 @@ LOG_DIR = os.path.join(HERE, "logs")
 POLL_MS = 50              # ms
 NO_DATA_TIMEOUT_S = 4.0   # sec, back to menu if no USB data
 STOP_BYTE = b"\x02"       # same as MCU.py
+START_BYTE = b"\x01"      # same as MCU.py
 
 BG = "#dcdad5"
 FIELD_BG = "#ffffff"
@@ -110,15 +111,15 @@ class Session:
             return self.usb
         return None
 
-    def send_stop(self):
-        # in a thread so a stuck bluetooth write can't freeze the GUI
+    def send_stop(self, command=STOP_BYTE):
+        # sends STOP or START, in a thread so a stuck bluetooth write can't freeze the GUI
         # result goes in self.stop_result, read by the GUI poll
         link = self.stop_link()
         self.stop_result = "sending"
 
         def work():
             try:
-                link.write(STOP_BYTE)
+                link.write(command)
                 self.stop_result = "ok"
             except Exception as err:
                 self.stop_result = explain_error(err)
@@ -307,6 +308,8 @@ class DisplayScreen(ttk.Frame):
         buttons.pack(fill="x", pady=(10, 0))
         self.buttons = buttons
         ttk.Button(buttons, text="End Display", command=lambda: app.end_display()).pack(side="left")
+        self.start_btn = ttk.Button(buttons, text="Send START", command=self._send_start)
+        self.start_btn.pack(side="left", padx=(8, 0))
         self.stop_btn = ttk.Button(buttons, text="Send STOP to device", command=self._send_stop)
         self.stop_btn.pack(side="left", padx=(8, 0))
         ttk.Button(buttons, text="Exit", command=app.shutdown).pack(side="right")
@@ -392,7 +395,13 @@ class DisplayScreen(ttk.Frame):
             box.config(text="---", fg=TEXT)
         self.gps_status.config(text="WAITING", fg=DIM)
         self.note.config(text="")
-        self.stop_btn.config(state="normal" if session.stop_link() is not None else "disabled")
+        can_send = "normal" if session.stop_link() is not None else "disabled"
+        self.start_btn.config(state=can_send)
+        self.stop_btn.config(state=can_send)
+        self.start_sent = False
+        self.sending = ""
+        if session.stop_link() is not None:
+            self.note.config(text="Device waits for START. Press Send START to begin logging.", fg=TEXT)
 
         if session.twin is not None:
             self.f_no_fix.set(False)
@@ -422,11 +431,14 @@ class DisplayScreen(ttk.Frame):
         usb = session.usb.stats
         if usb.rows_ok == 0:
             waited = time.monotonic() - self.started
-            if usb.state == "lost" or waited > NO_DATA_TIMEOUT_S:
+            # don't time out while the device is waiting for START
+            waiting_for_start = session.stop_link() is not None and not self.start_sent
+            if usb.state == "lost" or (waited > NO_DATA_TIMEOUT_S and not waiting_for_start):
                 reason = usb.error or f"no valid data after {NO_DATA_TIMEOUT_S:.0f} s"
                 self.app.end_display(
                     f"No USB stream from {session.usb_port}: {reason}.\n"
-                    "Check the cable and that the device is powered and running.", RED)
+                    "Check the cable and that the device is powered and running.\n"
+                    "The device waits for START, pick the radio port to send it.", RED)
                 return
 
         self._show_status()
@@ -508,18 +520,37 @@ class DisplayScreen(ttk.Frame):
         if not ok:
             return
         self.session.send_stop()
+        self.sending = "STOP"
+        self.start_btn.config(state="disabled")
         self.stop_btn.config(state="disabled")
         self.note.config(text=f"Sending STOP on {port}...", fg=TEXT)
+
+    def _send_start(self):
+        link = self.session.stop_link()
+        if link is None:
+            self.note.config(text="No open bluetooth port to send START on.", fg=RED)
+            return
+        port = getattr(link, "port", "radio")
+        self.session.send_stop(START_BYTE)
+        self.sending = "START"
+        self.start_sent = True
+        self.started = time.monotonic()   # restart the no data timer
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="disabled")
+        self.note.config(text=f"Sending START on {port}...", fg=TEXT)
 
     def _check_stop(self):
         session = self.session
         if session.stop_result in (None, "sending"):
             return
-        if session.stop_result == "ok":
+        if session.stop_result == "ok" and self.sending == "START":
+            self.note.config(text="START sent. The device should open data.csv and start sending.", fg=TEXT)
+        elif session.stop_result == "ok":
             self.note.config(text="STOP sent. The device should close data.csv and stop sending (NO DATA is expected).", fg=TEXT)
         else:
-            self.note.config(text=f"Could not send STOP: {session.stop_result}", fg=RED)
-            self.stop_btn.config(state="normal")
+            self.note.config(text=f"Could not send {self.sending}: {session.stop_result}", fg=RED)
+        self.start_btn.config(state="normal")
+        self.stop_btn.config(state="normal")
         session.stop_result = None
 
 

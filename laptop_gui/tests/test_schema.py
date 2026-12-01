@@ -45,6 +45,7 @@ def test_blank_and_header_are_not_errors():
     assert parse_line("") == (None, "blank")
     assert parse_line("   \r\n") == (None, "blank")
     assert parse_line(HEADER) == (None, "header")
+    assert parse_line("date,time elapsed (seconds),GPS has fix (boolean)," + "x," * 12 + "x") == (None, "header")
 
 
 def test_text_lines_ignored():

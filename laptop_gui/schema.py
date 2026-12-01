@@ -57,7 +57,8 @@ def parse_line(line):
     line = line.strip()
     if not line:
         return None, "blank"
-    if line == HEADER:
+    # MCU header now has units, e.g. "date,time elapsed (seconds),..."
+    if line == HEADER or line.startswith("date,"):
         return None, "header"
     if "," not in line:
         # print statements like "MCU started"
